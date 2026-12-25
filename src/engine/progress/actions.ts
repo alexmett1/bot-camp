@@ -1,0 +1,80 @@
+import { localDay, updateSave, type MissionProgress, type Save, type StageProgress } from "./store";
+
+const blankStage = (): StageProgress => ({ attempts: 0, hintsOpened: 0, solved: false, independent: null });
+const blankMission = (): MissionProgress => ({ stageIndex: 0, completed: false, stages: {} });
+
+function withStage(s: Save, missionId: string, stageId: string, fn: (st: StageProgress) => void): Save {
+  const m = (s.missions[missionId] ??= blankMission());
+  const st = (m.stages[stageId] ??= blankStage());
+  fn(st);
+  return s;
+}
+
+export function saveDraft(missionId: string, stageId: string, draft: string) {
+  updateSave((s) => withStage(s, missionId, stageId, (st) => { st.draft = draft; }));
+}
+
+export function openHint(missionId: string, stageId: string, level: number) {
+  updateSave((s) =>
+    withStage(s, missionId, stageId, (st) => {
+      if (!st.solved) st.hintsOpened = Math.max(st.hintsOpened, level);
+    }),
+  );
+}
+
+export function recordPrediction(missionId: string, stageId: string, ids: number[]) {
+  updateSave((s) => withStage(s, missionId, stageId, (st) => { st.prediction ??= ids; }));
+}
+
+export function recordBrokenRun(missionId: string, stageId: string) {
+  updateSave((s) => withStage(s, missionId, stageId, (st) => { st.ranBroken = true; }));
+}
+
+export function recordAttempt(missionId: string, stageId: string) {
+  updateSave((s) => withStage(s, missionId, stageId, (st) => { if (!st.solved) st.attempts += 1; }));
+}
+
+/** Idempotent: a second call for an already-solved stage records nothing. */
+export function markSolved(missionId: string, stageId: string, skill: string, fresh: boolean) {
+  updateSave((s) => {
+    const before = s.missions[missionId]?.stages[stageId];
+    if (before?.solved) return s;
+    withStage(s, missionId, stageId, (st) => {
+      st.solved = true;
+      st.independent = st.hintsOpened === 0;
+    });
+    const st = s.missions[missionId].stages[stageId];
+    s.solves.push({ missionId, stageId, skill, day: localDay(), independent: !!st.independent, fresh, at: Date.now() });
+    return s;
+  });
+}
+
+/** Only ever moves forward, so a stale tab can't rewind progress. */
+export function advanceStage(missionId: string, toIndex: number) {
+  updateSave((s) => {
+    const m = (s.missions[missionId] ??= blankMission());
+    m.stageIndex = Math.max(m.stageIndex, toIndex);
+    s.currentMissionId = missionId;
+    return s;
+  });
+}
+
+export function completeMission(missionId: string, partId: string, nextMissionId: string | null) {
+  updateSave((s) => {
+    const m = (s.missions[missionId] ??= blankMission());
+    if (!m.completed) {
+      m.completed = true;
+      m.completedOn = localDay();
+    }
+    if (!s.parts.includes(partId)) s.parts.push(partId);
+    if (nextMissionId) s.currentMissionId = nextMissionId;
+    return s;
+  });
+}
+
+export function equipPart(slot: string, partId: string | null) {
+  updateSave((s) => {
+    s.equipped[slot] = partId;
+    return s;
+  });
+}

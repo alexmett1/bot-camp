@@ -42,10 +42,23 @@ export function SqlEditStage({
   const solved = !!progress?.solved;
 
   // Persist the draft (debounced) so a refresh never loses work.
+  const draft = useRef({ text: query, dirty: false });
   useEffect(() => {
-    const t = setTimeout(() => saveDraft(mission.id, stage.id, query), 300);
+    draft.current = { text: query, dirty: true };
+    const t = setTimeout(() => {
+      if (draft.current.dirty) { draft.current.dirty = false; saveDraft(mission.id, stage.id, draft.current.text); }
+    }, 300);
     return () => clearTimeout(t);
   }, [query, mission.id, stage.id]);
+  // ...and flush whatever is pending if the page closes or the stage unmounts before the debounce fires.
+  useEffect(() => {
+    const ref = draft;
+    const flush = () => {
+      if (ref.current.dirty) { ref.current.dirty = false; saveDraft(mission.id, stage.id, ref.current.text); }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [mission.id, stage.id]);
 
   useEffect(() => {
     document.body.classList.toggle("typing", typing);

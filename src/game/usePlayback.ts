@@ -19,7 +19,8 @@ export function useReducedMotion(): boolean {
  * Steps an index from -1 up to count-1, one step per stepMs. Changing `runKey`
  * restarts it. With reduced motion it jumps straight to the end.
  */
-export function usePlayback(count: number, runKey: string | number | null, stepMs = 950) {
+export function usePlayback(count: number, runKey: string | number | null, maxStepMs = 950) {
+  const stepMs = Math.max(120, Math.min(maxStepMs, 9000 / Math.max(1, count)));
   const reduced = useReducedMotion();
   const [tick, setTick] = useState<{ key: string | number | null; n: number }>({ key: null, n: -1 });
 

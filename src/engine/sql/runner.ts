@@ -53,8 +53,9 @@ export class SqlRunner {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        this.reset();
         reject(new QueryStoppedError(`The query ran longer than ${timeoutMs / 1000}s and was stopped.`));
+        this.failAll(new QueryStoppedError("Stopped because another query timed out."));
+        this.reset();
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       worker.postMessage({

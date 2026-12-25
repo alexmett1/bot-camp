@@ -36,17 +36,16 @@ export function PredictStage({
   };
 
   // Resuming after a refresh: show the result again if they already ran it.
+  const [resumeRun] = useState(() => !!progress?.ranBroken);
   useEffect(() => {
-    if (!progress?.ranBroken) return;
+    if (!resumeRun) return;
     let live = true;
     previewSql(browserExec, stage.task, stage.query).then(
       (p) => { if (live) { setPreview(p); setRunKey((k) => k + 1); } },
       (e: Error) => { if (live) setError(e.message); },
     );
     return () => { live = false; };
-    // Only on mount: re-show the result after a refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [resumeRun, stage.task, stage.query]);
 
   const lockedSet = new Set(locked ?? []);
   const returnedIds = preview?.outcome.ok ? new Set(preview.outcome.rows.map((r) => Number(r.id))) : null;

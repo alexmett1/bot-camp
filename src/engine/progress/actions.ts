@@ -54,7 +54,7 @@ export function advanceStage(missionId: string, toIndex: number) {
   updateSave((s) => {
     const m = (s.missions[missionId] ??= blankMission());
     m.stageIndex = Math.max(m.stageIndex, toIndex);
-    s.currentMissionId = missionId;
+    if (!m.completed) s.currentMissionId = missionId;
     return s;
   });
 }

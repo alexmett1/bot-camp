@@ -40,11 +40,11 @@ export function MissionScreen({ mission, save }: { mission: Mission; save: Save 
           stage={stage}
           progress={mp?.stages[stage.id]}
           onContinue={() => {
+            next();
             if (stageIndex === mission.stages.length - 1) {
               const idx = MISSIONS.findIndex((m) => m.id === mission.id);
               completeMission(mission.id, mission.reward.partId, MISSIONS[idx + 1]?.id ?? null);
             }
-            next();
           }}
         />
       )}

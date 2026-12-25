@@ -1,4 +1,4 @@
-import { localDay, updateSave, type MissionProgress, type Save, type StageProgress } from "./store";
+import { localDay, updateSave, type DispatchItem, type MissionProgress, type Save, type StageProgress } from "./store";
 
 const blankStage = (): StageProgress => ({ attempts: 0, hintsOpened: 0, solved: false, independent: null });
 const blankMission = (): MissionProgress => ({ stageIndex: 0, completed: false, stages: {} });
@@ -44,7 +44,7 @@ export function markSolved(missionId: string, stageId: string, skill: string, fr
       st.independent = st.hintsOpened === 0;
     });
     const st = s.missions[missionId].stages[stageId];
-    s.solves.push({ missionId, stageId, skill, day: localDay(), independent: !!st.independent, fresh, at: Date.now() });
+    s.solves.push({ missionId, stageId, skill, day: localDay(), independent: !!st.independent, fresh, at: Date.now(), via: "mission" });
     return s;
   });
 }
@@ -78,3 +78,44 @@ export function equipPart(slot: string, partId: string | null) {
     return s;
   });
 }
+
+/* ---------------- Daily Dispatch ---------------- */
+
+/**
+ * Stores today's picks once; later calls the same day keep the stored ones.
+ * The planner runs on the latest stored save, never on a possibly stale render.
+ */
+export function ensureDispatch(day: string, plan: (s: Save) => DispatchItem[]) {
+  updateSave((s) => {
+    if (s.dispatch?.day === day) return s;
+    s.dispatch = { day, items: plan(s), progress: {}, previousDay: s.dispatch?.day };
+    return s;
+  });
+}
+
+function withItem(s: Save, day: string, index: number, fn: (st: StageProgress, item: DispatchItem) => void): Save {
+  if (s.dispatch?.day !== day || !s.dispatch.items[index]) return s; // a stale tab from yesterday changes nothing
+  const st = (s.dispatch.progress[index] ??= blankStage());
+  fn(st, s.dispatch.items[index]);
+  return s;
+}
+
+export const dispatchActions = (day: string, index: number, skill: string) => ({
+  saveDraft: (draft: string) => updateSave((s) => withItem(s, day, index, (st) => { st.draft = draft; })),
+  openHint: (level: number) => updateSave((s) => withItem(s, day, index, (st) => { if (!st.solved) st.hintsOpened = Math.max(st.hintsOpened, level); })),
+  recordAttempt: () => updateSave((s) => withItem(s, day, index, (st) => { if (!st.solved) st.attempts += 1; })),
+  recordPrediction: (ids: number[]) => updateSave((s) => withItem(s, day, index, (st) => { st.prediction ??= ids; })),
+  recordBrokenRun: () => updateSave((s) => withItem(s, day, index, (st) => { st.ranBroken = true; })),
+  markSolved: () =>
+    updateSave((s) =>
+      withItem(s, day, index, (st, item) => {
+        if (st.solved) return;
+        st.solved = true;
+        st.independent = st.hintsOpened === 0;
+        s.solves.push({
+          missionId: item.missionId, stageId: item.stageId, skill, day: localDay(),
+          independent: st.independent, fresh: item.generated, at: Date.now(), via: "dispatch",
+        });
+      }),
+    ),
+});

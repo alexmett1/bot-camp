@@ -29,6 +29,25 @@ export interface SolveEvent {
   /** A transfer solve on a sheet the player had never seen. */
   fresh: boolean;
   at: number;
+  via?: "mission" | "dispatch";
+}
+
+export interface DispatchItem {
+  missionId: string;
+  stageId: string;
+  /** Seed for the generated variant; the same all day. */
+  seed: number;
+  reason: "struggled" | "due" | "fresh" | "warmup" | "extra";
+  /** True when the item runs on generated data the player has never seen. */
+  generated: boolean;
+}
+
+export interface DispatchState {
+  day: string;
+  items: DispatchItem[];
+  progress: Record<string, StageProgress>;
+  /** The day of the dispatch this one replaced, for a welcome-back note. */
+  previousDay?: string;
 }
 
 export interface Save {
@@ -39,6 +58,7 @@ export interface Save {
   parts: string[];
   equipped: Record<string, string | null>;
   solves: SolveEvent[];
+  dispatch?: DispatchState;
 }
 
 const KEY = "botcamp.save.v1";

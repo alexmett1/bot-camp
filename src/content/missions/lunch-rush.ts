@@ -1,5 +1,6 @@
 import { freshOrders, ordersDataset } from "../fixtures/orders";
 import type { Mission, SqlTask } from "../types";
+import type { SqlCheck } from "@/engine/grading/sqlGrade";
 import type { Row } from "@/engine/sql/types";
 
 const explainFor = (meal: string) => (row: Row) => {
@@ -50,22 +51,24 @@ const thursdaySheet = ordersDataset("thu", "Thursday's snack sheet", [
 
 const BROKEN = "SELECT * FROM orders\nWHERE meal = 'lunch';";
 
-const common = {
-  table: "orders",
+const deliveryCheck = (meal: string): SqlCheck => ({
+  kind: "delivery",
   keyColumn: "id",
   destinationColumn: "cabin",
   requiredColumns: ["id", "cabin"],
-} as const;
+  explainWrong: explainFor(meal),
+  correctReason: `Hot ${meal}, right on time!`,
+});
 
 const lunchTask: SqlTask = {
-  ...common,
+  table: "orders",
+  check: deliveryCheck("lunch"),
   request: "Deliver every lunch that is still waiting to be delivered.",
   starterQuery: BROKEN,
   referenceQuery: "SELECT * FROM orders WHERE meal = 'lunch' AND status = 'pending';",
   visible: mondaySheet,
   hidden: [tuesdaySheet],
   fresh: (seed) => freshOrders(seed, "lunch"),
-  explainWrong: explainFor("lunch"),
   fragments: [
     { label: "AND", text: "AND" },
     { label: "OR", text: "OR" },
@@ -83,14 +86,14 @@ const lunchTask: SqlTask = {
 };
 
 const snackTask: SqlTask = {
-  ...common,
+  table: "orders",
+  check: deliveryCheck("snack"),
   request: "Snack run! Deliver every snack that is still waiting to be delivered.",
   starterQuery: "SELECT * FROM orders",
   referenceQuery: "SELECT * FROM orders WHERE meal = 'snack' AND status = 'pending';",
   visible: wednesdaySheet,
   hidden: [thursdaySheet],
   fresh: (seed) => freshOrders(seed, "snack"),
-  explainWrong: explainFor("snack"),
   fragments: [
     { label: "WHERE", text: "WHERE" },
     { label: "AND", text: "AND" },
@@ -121,23 +124,24 @@ export const lunchRush: Mission = {
     independent: "You wrote a two-condition WHERE clause for an order sheet you'd never seen, with no hints, and it held up on a randomly generated sheet too.",
     assisted: "You can combine two conditions with AND when given a nudge. Tomorrow's dispatch will check whether it sticks without hints.",
   },
+  teaser: "Dot keeps carrying lunch to campers who already ate.",
   stages: [
     {
       kind: "scene",
       id: "mishap",
       title: "Lunch went to the wrong cabin",
-      body: [
+      body: "",
+      paragraphs: [
         "It's 12:05 at Camp Kilobyte. Dot, the delivery bot, just rolled up to Birch cabin with a hot tray.",
         "Theo opens the door: “I already ate! I got my lunch an hour ago.”",
         "Dot only does what its order query says. Your job is to find out why the query sent Dot here.",
       ],
       cta: "Inspect the order sheet",
-      dataset: mondaySheet,
-      brokenQuery: BROKEN,
-      task: lunchTask,
+      mood: "worried",
+      exhibit: { type: "delivery", dataset: mondaySheet, firstStopId: 1, caption: "Theo, Birch cabin: “I already ate!”", explain: deliveryCheck("lunch") },
     },
     {
-      kind: "predict",
+      kind: "sql-predict",
       id: "predict",
       title: "Predict Dot's route",
       body: "This is the query Dot runs before every lunch run. Before you press Run, tap every row you think it will return. Dot visits one cabin for each row.",
@@ -146,15 +150,16 @@ export const lunchRush: Mission = {
       insight: "The query checks one thing: meal = 'lunch'. It never looks at status, so delivered and cancelled lunches come along too, and Dot visits every one of them.",
     },
     {
-      kind: "fix",
+      kind: "sql-edit",
       id: "fix",
       title: "Fix Dot's order query",
       body: "Edit the query so Dot delivers every lunch that's still waiting, and nothing else. Type it, or tap fragments to insert them where your cursor is. Run shows you what this sheet returns. Dispatch sends Dot out on this sheet and on order sheets you haven't seen yet.",
       task: lunchTask,
     },
     {
-      kind: "transfer",
+      kind: "sql-edit",
       id: "snack-run",
+      fresh: true,
       title: "Fresh order: the snack run",
       body: "New day, new sheet, new request. Hints are closed. Opening one is fine, but then this solve counts as assisted.",
       task: snackTask,

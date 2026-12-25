@@ -13,6 +13,9 @@ export function QueryEditor({
   label,
   onFocusChange,
   onSubmitShortcut,
+  id = "sql-editor",
+  rows = 5,
+  python = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -20,8 +23,13 @@ export function QueryEditor({
   label: string;
   onFocusChange?: (focused: boolean) => void;
   onSubmitShortcut?: () => void;
+  id?: string;
+  rows?: number;
+  /** Tab inserts four spaces instead of leaving the editor (Esc then Tab leaves). */
+  python?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const escaped = useRef(false);
   /** Cursor position, valid only for the exact text it was recorded on (Reset invalidates it). */
   const sel = useRef<{ start: number; end: number; forValue: string } | null>(null);
 
@@ -49,13 +57,14 @@ export function QueryEditor({
 
   return (
     <div className="editor">
-      <label htmlFor="sql-editor" className="editor-label">{label}</label>
+      <label htmlFor={id} className="editor-label">{label}</label>
       <textarea
-        id="sql-editor"
+        id={id}
         ref={ref}
         className="code-input"
         value={value}
-        rows={5}
+        rows={rows}
+        wrap={python ? "off" : undefined}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -69,6 +78,17 @@ export function QueryEditor({
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => { remember(); onFocusChange?.(false); }}
         onKeyDown={(e) => {
+          if (python && e.key === "Escape") { escaped.current = true; return; }
+          if (python && e.key === "Tab" && !e.shiftKey && !escaped.current && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            const el = e.currentTarget;
+            const { selectionStart: a, selectionEnd: b } = el;
+            const next = value.slice(0, a) + "    " + value.slice(b);
+            onChange(next);
+            requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = a + 4; });
+            return;
+          }
+          escaped.current = false;
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             onSubmitShortcut?.();

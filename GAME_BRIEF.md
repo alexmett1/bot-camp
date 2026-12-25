@@ -85,3 +85,15 @@ Grill-me session (2026-12-25). Q1 was answered; the player said "go" before Q2/Q
 - Dropping one condition (`status = 'pending'` alone grabs a pending snack; `status <> 'delivered'` grabs a cancelled lunch).
 
 **Win condition (recommended, Q3):** With hints closed, on a fresh orders table you have not seen and a new request ("deliver every pending snack"), you write a query that returns exactly the right rows on that table *and* on a hidden variant table. Any equivalent SQL counts (column choice, order, spacing, `IN`, etc.), as long as the rows include `id` and `cabin` so Dot can deliver. Earlier in the mission you must also commit to a prediction of what the broken query returns before running it. A solve counts as **independent** only if no hint was opened during that stage.
+
+## Playtest 1 — Mission 1 (2026-12-25)
+
+- **What decided Dot's destination?** Player: "the cabin column of each row the query returned." Correct — the mental model the mission targets.
+- **Could you solve a fresh order alone?** Player wrote `meal = 'breakfast' AND status = 'cancelled'` unprompted for a new request. Correct.
+- No confusion reported.
+
+**Applied to missions 2–12:**
+1. Keep the core loop: visible consequence → predict → run → fix → transfer on a fresh, randomly generated input with hints closed.
+2. Remove scaffolding faster: from mission 2 on, the worked example lives in the mishap/predict step, fragment chips become generic tokens sooner, and every transfer stage is hints-closed.
+3. Every grader checks several inputs, including one generated at submit time, and shows the smallest counterexample.
+4. Keep "the bot only does what the data says" visible: every mission's animation and grade come from one shared result.

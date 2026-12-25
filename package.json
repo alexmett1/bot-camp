@@ -18,7 +18,7 @@
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/sql.js": "^1.16.1",
@@ -27,5 +27,8 @@
     "typescript": "^5",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
